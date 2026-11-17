@@ -1,4 +1,9 @@
-from fastapi import FastAPI, Depends, HTTPException, Query
+import logging
+import os
+import secrets
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Depends, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr
@@ -7,15 +12,115 @@ from datetime import datetime, date, time, timezone, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from uuid import UUID
 
-from app.telegram_bot import send_telegram_message
+from telegram import Update
+from telegram.ext import Application, CommandHandler
+
+from app.telegram_bot import (
+    TELEGRAM_BOT_TOKEN,
+    send_telegram_message,
+    start_command,
+)
 from app.telegram_linking import generate_link_token
 from app.supabase_client import get_supabase_client
 from app.auth import router as auth_router, LoginRequest
 
+TELEGRAM_WEBHOOK_URL = os.getenv("TELEGRAM_WEBHOOK_URL")
+TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET")
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Start the Telegram bot application and register its webhook
+    when webhook configuration is supplied.
+    """
+    app.state.telegram_application = None
+
+    webhook_is_configured = bool(
+        TELEGRAM_WEBHOOK_URL or TELEGRAM_WEBHOOK_SECRET
+    )
+
+    if not webhook_is_configured:
+        logger.info(
+            "Telegram webhook is not configured. "
+            "The API will start without a Telegram webhook."
+        )
+        yield
+        return
+
+    if not TELEGRAM_BOT_TOKEN:
+        raise RuntimeError(
+            "TELEGRAM_BOT_TOKEN is required for Telegram webhook mode."
+        )
+
+    if not TELEGRAM_WEBHOOK_URL or not TELEGRAM_WEBHOOK_SECRET:
+        raise RuntimeError(
+            "Both TELEGRAM_WEBHOOK_URL and TELEGRAM_WEBHOOK_SECRET "
+            "must be configured."
+        )
+
+    if not TELEGRAM_WEBHOOK_URL.startswith("https://"):
+        raise RuntimeError(
+            "TELEGRAM_WEBHOOK_URL must use HTTPS."
+        )
+
+    if (
+        len(TELEGRAM_WEBHOOK_SECRET) > 256
+        or not TELEGRAM_WEBHOOK_SECRET
+        or not all(
+            character.isascii()
+            and (character.isalnum() or character in "_-")
+            for character in TELEGRAM_WEBHOOK_SECRET
+        )
+    ):
+        raise RuntimeError(
+            "TELEGRAM_WEBHOOK_SECRET must contain 1-256 characters "
+            "using only letters, numbers, underscores, or hyphens."
+        )
+
+    telegram_application = (
+        Application.builder()
+        .token(TELEGRAM_BOT_TOKEN)
+        .build()
+    )
+
+    telegram_application.add_handler(
+        CommandHandler("start", start_command)
+    )
+
+    await telegram_application.initialize()
+
+    try:
+        await telegram_application.start()
+
+        app.state.telegram_application = telegram_application
+
+        await telegram_application.bot.set_webhook(
+            url=TELEGRAM_WEBHOOK_URL,
+            secret_token=TELEGRAM_WEBHOOK_SECRET,
+            allowed_updates=["message"],
+        )
+
+        logger.info("Telegram webhook registered successfully.")
+
+        yield
+
+    finally:
+        app.state.telegram_application = None
+
+        if telegram_application.running:
+            await telegram_application.stop()
+
+        await telegram_application.shutdown()
+
+
 app = FastAPI(
     title="Daily Task Manager API",
     description="Backend API for managing daily tasks.",
-    version="1.3.0"
+    version="1.3.0",
+    lifespan=lifespan,
 )
 
 # Enable CORS so your Vite frontend can talk to FastAPI
@@ -1520,6 +1625,63 @@ def delete_task(
         "message": "Task deleted successfully",
         "task": response.data[0]
     }
+
+
+# ============================================================
+# TELEGRAM WEBHOOK
+# ============================================================
+
+@app.post("/telegram/webhook")
+async def receive_telegram_update(request: Request):
+    telegram_application = getattr(
+        request.app.state,
+        "telegram_application",
+        None,
+    )
+
+    if telegram_application is None or not TELEGRAM_WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=503,
+            detail="Telegram webhook is not configured.",
+        )
+
+    received_secret = request.headers.get(
+        "X-Telegram-Bot-Api-Secret-Token",
+        "",
+    )
+
+    if not secrets.compare_digest(
+        received_secret,
+        TELEGRAM_WEBHOOK_SECRET,
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid Telegram webhook secret.",
+        )
+
+    try:
+        update_data = await request.json()
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid JSON payload.",
+        )
+
+    update = Update.de_json(
+        update_data,
+        telegram_application.bot,
+    )
+
+    try:
+        await telegram_application.process_update(update)
+    except Exception:
+        logger.exception("Failed to process Telegram webhook update.")
+        raise HTTPException(
+            status_code=500,
+            detail="Telegram update could not be processed.",
+        )
+
+    return {"ok": True}
 
 
 # ============================================================
