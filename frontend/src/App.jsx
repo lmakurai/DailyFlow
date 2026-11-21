@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
+import './PWAInstall.css'
 import Login from './components/Login'
+import { getCurrentUser, updateUsername } from './services/profileApi'
 import { GoogleOAuthProvider } from '@react-oauth/google'
 
 import {
@@ -66,19 +68,6 @@ function getDailyQuote() {
   ) % motivationalQuotes.length
 
   return motivationalQuotes[quoteIndex]
-}
-
-
-function getDisplayName(email) {
-  if (!email) return 'there'
-
-  const namePart = email.split('@')[0]
-  const firstName = namePart.split(/[.\_-]/)[0].trim()
-
-  if (!firstName) return 'there'
-
-  return firstName.charAt(0).toUpperCase() +
-    firstName.slice(1).toLowerCase()
 }
 
 
@@ -255,6 +244,71 @@ function formatArchiveDate(value) {
 }
 
 
+// PWA INSTALLATION GUIDANCE
+
+function getInstallInstructions() {
+  const userAgent = navigator.userAgent || ''
+  const isIOS = /iPad|iPhone|iPod/.test(userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const isAndroid = /Android/i.test(userAgent)
+
+  if (isIOS) {
+    return {
+      title: 'Install on iPhone or iPad',
+      steps: [
+        'Open DailyFlow in your browser (Safari is recommended).',
+        'Tap the Share button.',
+        'Choose “Add to Home Screen”.',
+        'Tap “Add” to finish.',
+      ],
+    }
+  }
+
+  if (isAndroid) {
+    return {
+      title: 'Install on Android',
+      steps: [
+        'Open DailyFlow in Chrome.',
+        'Tap the three-dot menu in the browser.',
+        'Choose “Install app” or “Add to Home screen”.',
+        'Follow the confirmation prompt.',
+      ],
+    }
+  }
+
+  if (/Edg/i.test(userAgent)) {
+    return {
+      title: 'Install in Microsoft Edge',
+      steps: [
+        'Open the Edge menu.',
+        'Choose “Apps”, then “Install this site as an app” (if shown).',
+        'Confirm the installation.',
+      ],
+    }
+  }
+
+  if (/Chrome|CriOS/i.test(userAgent)) {
+    return {
+      title: 'Install in Google Chrome',
+      steps: [
+        'Look for the install icon at the right side of the address bar.',
+        'If it is not there, open the three-dot menu.',
+        'Choose “Install DailyFlow” or “Save and share” → “Install page as app”, if shown.',
+      ],
+    }
+  }
+
+  return {
+    title: 'Install DailyFlow',
+    steps: [
+      'Open DailyFlow in a browser that supports installing web apps, such as Chrome or Edge.',
+      'Open the browser menu or address-bar install control.',
+      'Choose the option to install or add the site to your home screen, if available.',
+    ],
+  }
+}
+
+
 // SIDEBAR
 
 function Sidebar({
@@ -265,6 +319,12 @@ function Sidebar({
   scheduledCount,
   pausedCount,
   archivedCount,
+  isAppInstalled,
+  canInstall,
+  installHelpOpen,
+  installInstructions,
+  onInstallClick,
+  onToggleInstallHelp,
 }) {
   const [vaultOpen, setVaultOpen] = useState(
     ['scheduled', 'paused', 'archived'].includes(activeView)
@@ -438,6 +498,47 @@ function Sidebar({
           Settings
         </button>
       </nav>
+
+      {!isAppInstalled && (
+        <section className="pwa-install-section" aria-label="Install DailyFlow">
+          <button
+            type="button"
+            className="pwa-install-button"
+            onClick={onInstallClick}
+            aria-expanded={installHelpOpen}
+            aria-controls="pwa-install-help"
+          >
+            <span className="pwa-install-icon" aria-hidden="true">↓</span>
+            <span>Install DailyFlow</span>
+          </button>
+
+          {installHelpOpen && (
+            <div className="pwa-install-help" id="pwa-install-help">
+              <div className="pwa-install-help-heading">
+                <strong>{installInstructions.title}</strong>
+                <button
+                  type="button"
+                  className="pwa-install-help-close"
+                  onClick={onToggleInstallHelp}
+                  aria-label="Close installation instructions"
+                >
+                  ×
+                </button>
+              </div>
+              <ol>
+                {installInstructions.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              {!canInstall && (
+                <p className="pwa-install-note">
+                  The browser has not provided its one-tap install option. These steps let you install manually when your browser supports it.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="sidebar-bottom">
         <div className="profile-card">
@@ -1012,12 +1113,19 @@ function App() {
       sessionStorage.getItem('dayflow_token')
   )
 
-  const [userEmail, setUserEmail] = useState(
-    () =>
-      localStorage.getItem('dayflow_token')
-        ? localStorage.getItem('dayflow_email') || ''
-        : sessionStorage.getItem('dayflow_email') || ''
+  // USER PROFILE / USERNAME SETUP
+  const [username, setUsername] = useState('')
+  const [usernameInput, setUsernameInput] = useState('')
+  const [profileLoading, setProfileLoading] = useState(() =>
+    Boolean(
+      localStorage.getItem('dayflow_token') ||
+      sessionStorage.getItem('dayflow_token')
+    )
   )
+  const [profileLoadError, setProfileLoadError] = useState('')
+  const [usernameError, setUsernameError] = useState('')
+  const [isSavingUsername, setIsSavingUsername] = useState(false)
+  const [profileRetryCount, setProfileRetryCount] = useState(0)
 
   const [theme, setTheme] = useState(
     () => localStorage.getItem('dayflow_theme') || 'light'
@@ -1032,6 +1140,15 @@ function App() {
 
   const [activeView, setActiveView] = useState('dashboard')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  // PWA INSTALLATION STATE
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null)
+  const [isAppInstalled, setIsAppInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false
+    const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches
+    return Boolean(isStandalone || navigator.standalone === true)
+  })
+  const [installHelpOpen, setInstallHelpOpen] = useState(false)
 
   // QUICK FILTER STATE FOR TODAY'S TASKS
   const [taskFilter, setTaskFilter] = useState('all') // 'all' | 'pending' | 'high' | 'completed'
@@ -1091,7 +1208,7 @@ function App() {
 
   const isSubmitting = useRef(false)
 
-  const displayName = getDisplayName(userEmail)
+  const displayName = username
   const greeting = getGreeting()
   const dailyQuote = getDailyQuote()
 
@@ -1101,6 +1218,64 @@ function App() {
   useEffect(() => {
     localStorage.setItem('dayflow_theme', theme)
   }, [theme])
+
+
+  // CAPTURE THE BROWSER'S NATIVE PWA INSTALL PROMPT
+  useEffect(() => {
+    const displayModeQuery = window.matchMedia('(display-mode: standalone)')
+
+    function syncInstalledState() {
+      setIsAppInstalled(
+        displayModeQuery.matches || navigator.standalone === true
+      )
+    }
+
+    function handleBeforeInstallPrompt(event) {
+      event.preventDefault()
+      setDeferredInstallPrompt(event)
+    }
+
+    function handleAppInstalled() {
+      setIsAppInstalled(true)
+      setDeferredInstallPrompt(null)
+      setInstallHelpOpen(false)
+    }
+
+    displayModeQuery.addEventListener?.('change', syncInstalledState)
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    window.addEventListener('appinstalled', handleAppInstalled)
+
+    return () => {
+      displayModeQuery.removeEventListener?.('change', syncInstalledState)
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+      window.removeEventListener('appinstalled', handleAppInstalled)
+    }
+  }, [])
+
+
+  async function handleInstallClick() {
+    if (!deferredInstallPrompt) {
+      setInstallHelpOpen((open) => !open)
+      return
+    }
+
+    const installPrompt = deferredInstallPrompt
+    setInstallHelpOpen(false)
+
+    try {
+      await installPrompt.prompt()
+      const choice = await installPrompt.userChoice
+
+      if (choice?.outcome === 'accepted') {
+        setDeferredInstallPrompt(null)
+      } else {
+        setDeferredInstallPrompt(null)
+      }
+    } catch (error) {
+      setDeferredInstallPrompt(null)
+      setInstallHelpOpen(true)
+    }
+  }
 
 
   // SIDEBAR DRAWER BEHAVIOUR
@@ -1135,7 +1310,11 @@ function App() {
     otherStorage.removeItem('dayflow_token')
     otherStorage.removeItem('dayflow_email')
 
-    setUserEmail(data.email || '')
+    setUsername('')
+    setUsernameInput('')
+    setProfileLoadError('')
+    setUsernameError('')
+    setProfileLoading(true)
     setToken(data.access_token)
   }
 
@@ -1147,7 +1326,11 @@ function App() {
     sessionStorage.removeItem('dayflow_email')
 
     setToken(null)
-    setUserEmail('')
+    setUsername('')
+    setUsernameInput('')
+    setProfileLoading(false)
+    setProfileLoadError('')
+    setUsernameError('')
     setTasks([])
     setTaskDefinitions([])
     setDashboardError('')
@@ -1165,6 +1348,83 @@ function App() {
   }
 
 
+  // LOAD THE AUTHENTICATED USER PROFILE BEFORE SHOWING THE DASHBOARD
+  useEffect(() => {
+    if (!token) {
+      setProfileLoading(false)
+      setUsername('')
+      setUsernameInput('')
+      setProfileLoadError('')
+      return
+    }
+
+    let active = true
+    setProfileLoading(true)
+    setProfileLoadError('')
+
+    async function loadProfile() {
+      try {
+        const profile = await getCurrentUser(token)
+        if (!active) return
+
+        const savedUsername = String(
+          profile?.username || profile?.profile?.username || ''
+        ).trim().toLowerCase()
+
+        setUsername(savedUsername)
+        setUsernameInput(savedUsername)
+      } catch (error) {
+        if (active) {
+          setProfileLoadError(
+            error.message || 'Unable to load your account profile.'
+          )
+        }
+      } finally {
+        if (active) setProfileLoading(false)
+      }
+    }
+
+    loadProfile()
+
+    return () => {
+      active = false
+    }
+  }, [token, profileRetryCount])
+
+
+  async function handleUsernameSubmit(event) {
+    event.preventDefault()
+    setUsernameError('')
+
+    const cleanUsername = usernameInput.trim().toLowerCase()
+
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanUsername)) {
+      setUsernameError(
+        'Username must be 3–24 characters and contain only letters, numbers, or underscores.'
+      )
+      return
+    }
+
+    try {
+      setIsSavingUsername(true)
+      const result = await updateUsername(token, cleanUsername)
+      const savedUsername = String(result?.username || cleanUsername)
+        .trim()
+        .toLowerCase()
+
+      setUsername(savedUsername)
+      setUsernameInput(savedUsername)
+      setUsernameError('')
+    } catch (error) {
+      setUsernameError(
+        error.message || 'Unable to save your username. Please try again.'
+      )
+    } finally {
+      setIsSavingUsername(false)
+    }
+  }
+
+
   // TASK DATA
 
   async function refreshTaskData() {
@@ -1179,7 +1439,7 @@ function App() {
 
 
   useEffect(() => {
-    if (!token) return
+    if (!token || !username) return
 
     let active = true
 
@@ -1219,7 +1479,7 @@ function App() {
     return () => {
       active = false
     }
-  }, [token])
+  }, [token, username])
 
 
   // LOAD COMPLETED HISTORY DATA
@@ -2090,10 +2350,121 @@ function App() {
 
 
   const isSavingTask = isCreatingTask || isEditingTask
+  const installInstructions = getInstallInstructions()
 
 
   if (!token) {
     return <Login onLogin={handleLogin} />
+  }
+
+  if (profileLoading) {
+    return (
+      <main className="login-page">
+        <section className="login-card">
+          <div className="login-brand">
+            <div className="login-logo">D</div>
+            <h1>Daily Flow</h1>
+          </div>
+          <div className="login-heading">
+            <h2>Loading your profile</h2>
+            <p>Please wait while we prepare your workspace.</p>
+          </div>
+        </section>
+      </main>
+    )
+  }
+
+  if (profileLoadError) {
+    return (
+      <main className="login-page">
+        <section className="login-card">
+          <div className="login-brand">
+            <div className="login-logo">D</div>
+            <h1>Daily Flow</h1>
+          </div>
+          <div className="login-heading">
+            <h2>Unable to load your profile</h2>
+            <p>{profileLoadError}</p>
+          </div>
+          <button
+            type="button"
+            className="login-submit"
+            onClick={() => setProfileRetryCount((count) => count + 1)}
+          >
+            Try again
+          </button>
+          <div className="login-footer-toggle" style={{ marginTop: '18px' }}>
+            <button type="button" className="footer-toggle-btn" onClick={handleLogout}>
+              Log out
+            </button>
+          </div>
+        </section>
+      </main>
+    )
+  }
+
+  if (!username) {
+    return (
+      <main className="login-page">
+        <section className="login-card">
+          <div className="login-brand">
+            <div className="login-logo">D</div>
+            <h1>Daily Flow</h1>
+            <p>Your day. Your priorities. Your flow.</p>
+          </div>
+
+          <div className="login-heading">
+            <h2>Choose your username</h2>
+            <p>This will be used to identify you in your DailyFlow workspace.</p>
+          </div>
+
+          <form onSubmit={handleUsernameSubmit}>
+            <div className="login-field">
+              <label htmlFor="profile-username">Username</label>
+              <input
+                id="profile-username"
+                type="text"
+                value={usernameInput}
+                onChange={(event) => {
+                  setUsernameInput(event.target.value)
+                  setUsernameError('')
+                }}
+                placeholder="Choose a username"
+                autoComplete="username"
+                minLength={3}
+                maxLength={24}
+                pattern="[A-Za-z0-9_]{3,24}"
+                title="Use 3–24 letters, numbers, or underscores."
+                required
+              />
+              <small style={{ display: 'block', marginTop: '6px', color: 'var(--color-muted)', fontSize: '12px' }}>
+                3–24 characters. Letters, numbers and underscores only.
+              </small>
+            </div>
+
+            {usernameError && (
+              <p className="login-error" role="alert">
+                {usernameError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="login-submit"
+              disabled={isSavingUsername}
+            >
+              {isSavingUsername ? 'Saving username...' : 'Save username'}
+            </button>
+          </form>
+
+          <div className="login-footer-toggle" style={{ marginTop: '18px' }}>
+            <button type="button" className="footer-toggle-btn" onClick={handleLogout}>
+              Log out
+            </button>
+          </div>
+        </section>
+      </main>
+    )
   }
 
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
@@ -2122,6 +2493,12 @@ function App() {
           scheduledCount={scheduledTasks.length}
           pausedCount={pausedTasks.length}
           archivedCount={archivedTasks.length}
+          isAppInstalled={isAppInstalled}
+          canInstall={Boolean(deferredInstallPrompt)}
+          installHelpOpen={installHelpOpen}
+          installInstructions={installInstructions}
+          onInstallClick={handleInstallClick}
+          onToggleInstallHelp={() => setInstallHelpOpen((open) => !open)}
         />
 
         <main className="main-content">

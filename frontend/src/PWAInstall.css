@@ -1,0 +1,107 @@
+/* =========================================
+   DAILYFLOW — PWA INSTALL CONTROL
+========================================= */
+
+.pwa-install-section {
+  position: relative;
+  margin-top: 22px;
+}
+
+.pwa-install-button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  padding: 11px 14px;
+  border: 1px solid rgba(255, 173, 121, 0.28);
+  border-radius: 10px;
+  background: rgba(198, 93, 33, 0.13);
+  color: #FFD0B4;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.pwa-install-button:hover {
+  background: rgba(198, 93, 33, 0.24);
+  border-color: rgba(255, 173, 121, 0.48);
+  transform: translateY(-1px);
+}
+
+.pwa-install-button:focus-visible,
+.pwa-install-help-close:focus-visible {
+  outline: 2px solid #FFAD79;
+  outline-offset: 3px;
+}
+
+.pwa-install-icon {
+  width: 23px;
+  height: 23px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: rgba(255, 173, 121, 0.16);
+  color: #FFAD79;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.pwa-install-help {
+  margin-top: 10px;
+  padding: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(5, 12, 28, 0.55);
+  color: #E9EDF5;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.pwa-install-help-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  color: #FFFFFF;
+  font-size: 12px;
+}
+
+.pwa-install-help-close {
+  flex-shrink: 0;
+  padding: 0 3px;
+  border: 0;
+  background: transparent;
+  color: #AAB4C8;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.pwa-install-help ol {
+  margin: 10px 0 0;
+  padding-left: 17px;
+}
+
+.pwa-install-help li + li {
+  margin-top: 5px;
+}
+
+.pwa-install-note {
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  color: #AAB4C8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-install-button {
+    transition: none;
+  }
+}
+

@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { loginUser, registerUser } from '../services/api'
+import { loginUser } from '../services/api'
+import { registerUserWithUsername } from '../services/profileApi'
 import '../login.css'
 
 function Login({ onLogin }) {
   const [isRegistering, setIsRegistering] = useState(false)
+  const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -15,29 +17,57 @@ function Login({ onLogin }) {
     event.preventDefault()
     setError('')
 
-    if (!email.trim() || !password) {
+    const cleanEmail = email.trim()
+    const cleanUsername = username.trim().toLowerCase()
+
+    if (!cleanEmail || !password) {
       setError('Please enter your email and password.')
       return
+    }
+
+    if (isRegistering) {
+      if (!cleanUsername) {
+        setError('Please choose a username.')
+        return
+      }
+
+      if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanUsername)) {
+        setError('Username must be 3–24 characters and contain only letters, numbers, or underscores.')
+        return
+      }
     }
 
     try {
       setLoading(true)
 
       if (isRegistering) {
-        await registerUser({ email: email.trim(), password })
+        await registerUserWithUsername({
+          email: cleanEmail,
+          password,
+          username: cleanUsername,
+        })
       }
 
-      const data = await loginUser({ email: email.trim(), password })
+      const data = await loginUser({
+        email: cleanEmail,
+        password,
+      })
+
       onLogin(data, rememberMe)
     } catch (err) {
       setError(
-        err.response?.data?.detail ||
         err.message ||
-        'Authentication failed. Please check your credentials.'
+        'Authentication failed. Please check your details and try again.'
       )
     } finally {
       setLoading(false)
     }
+  }
+
+  function toggleMode(registering) {
+    setIsRegistering(registering)
+    setError('')
+    setUsername('')
   }
 
   return (
@@ -53,12 +83,34 @@ function Login({ onLogin }) {
           <h2>{isRegistering ? 'Create your account' : 'Welcome back'}</h2>
           <p>
             {isRegistering
-              ? 'Start organizing your tasks with Daily Flow.'
+              ? 'Choose a username and start organizing your tasks.'
               : 'Sign in to continue to your dashboard.'}
           </p>
         </div>
 
         <form onSubmit={handleSubmit}>
+          {isRegistering && (
+            <div className="login-field">
+              <label htmlFor="username">Username</label>
+              <input
+                id="username"
+                type="text"
+                placeholder="Choose a username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="username"
+                minLength={3}
+                maxLength={24}
+                pattern="[A-Za-z0-9_]{3,24}"
+                title="Use 3–24 letters, numbers, or underscores."
+                required
+              />
+              <small style={{ display: 'block', marginTop: '6px', color: 'var(--color-muted)', fontSize: '12px' }}>
+                3–24 characters. Letters, numbers and underscores only.
+              </small>
+            </div>
+          )}
+
           <div className="login-field">
             <label htmlFor="email">Email address</label>
             <input
@@ -88,7 +140,8 @@ function Login({ onLogin }) {
               <button
                 type="button"
                 className="password-toggle"
-                onClick={() => setShowPassword(!showPassword)}
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? 'Hide' : 'Show'}
               </button>
@@ -141,7 +194,7 @@ function Login({ onLogin }) {
               <button
                 type="button"
                 className="footer-toggle-btn"
-                onClick={() => { setIsRegistering(false); setError('') }}
+                onClick={() => toggleMode(false)}
               >
                 Sign in
               </button>
@@ -152,7 +205,7 @@ function Login({ onLogin }) {
               <button
                 type="button"
                 className="footer-toggle-btn"
-                onClick={() => { setIsRegistering(true); setError('') }}
+                onClick={() => toggleMode(true)}
               >
                 Create one
               </button>

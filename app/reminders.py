@@ -125,8 +125,7 @@ async def process_due_reminders():
             "⏰ TASK REMINDER\n\n"
             f"Task: {title}\n"
             f"Priority: {priority.upper()}\n\n"
-            "This task has not been started yet.\n"
-            "Open your task manager and select Start Task "
+            "Open Dailyflow and select Start Task "
             "to stop further reminders."
         )
 
@@ -134,7 +133,8 @@ async def process_due_reminders():
         try:
             await send_telegram_message(
                 int(chat_id),
-                message
+                message,
+                include_app_button=True,
             )
 
         except Exception as error:

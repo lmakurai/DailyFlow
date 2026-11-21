@@ -4,7 +4,12 @@ import logging
 import hashlib
 
 from dotenv import load_dotenv
-from telegram import Bot, Update
+from telegram import (
+    Bot,
+    Update,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+)
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -17,6 +22,8 @@ from app.supabase_client import get_service_supabase_client
 load_dotenv()
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+
+DAYFLOW_PWA_URL = "https://dailyflowtm.vercel.app/"
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -49,15 +56,34 @@ async def get_bot_info():
 # SEND TELEGRAM MESSAGE
 # --------------------------------------------------
 
-async def send_telegram_message(chat_id: int, message: str):
+async def send_telegram_message(
+    chat_id: int,
+    message: str,
+    include_app_button: bool = False,
+):
 
     if not TELEGRAM_BOT_TOKEN:
         raise ValueError("Telegram bot token is missing")
+
+    reply_markup = None
+
+    if include_app_button:
+        keyboard = [
+            [
+                InlineKeyboardButton(
+                    text="Open Dailyflow",
+                    url=DAYFLOW_PWA_URL,
+                )
+            ]
+        ]
+
+        reply_markup = InlineKeyboardMarkup(keyboard)
 
     async with Bot(token=TELEGRAM_BOT_TOKEN) as bot:
         await bot.send_message(
             chat_id=chat_id,
             text=message,
+            reply_markup=reply_markup,
         )
 
         return {
@@ -86,7 +112,7 @@ async def start_command(
         await message.reply_text(
             "Welcome to LMG Daily Task Manager.\n\n"
             "To connect your account:\n"
-            "1. Open your Dayflow account.\n"
+            "1. Open your Dailyflow account.\n"
             "2. Generate a Telegram linking link.\n"
             "3. Open that link to connect your account.\n\n"
             "Once connected, you can receive task reminders here."
@@ -138,7 +164,7 @@ async def start_command(
 
         await message.reply_text(
             "Your Telegram account has been linked successfully.\n\n"
-            "You can now receive your Dayflow task reminders here."
+            "You can now receive your Dailyflow task reminders here."
         )
 
     except Exception as error:
@@ -151,7 +177,7 @@ async def start_command(
         await message.reply_text(
             "We couldn't link your account.\n\n"
             "Your linking code may have expired or already been used.\n"
-            "Please generate a new Telegram linking link from Dayflow "
+            "Please generate a new Telegram linking link from Dailyflow "
             "and try again."
         )
 
@@ -178,7 +204,7 @@ def main():
         CommandHandler("start", start_command)
     )
 
-    logger.info("Starting Dayflow Telegram bot listener...")
+    logger.info("Starting Dailyflow Telegram bot listener...")
 
     # Continuously receive Telegram updates.
     application.run_polling()
