@@ -2447,7 +2447,6 @@ function App() {
               <div className="login-logo profile-loading-logo">D</div>
             </div>
             <h1>Daily Flow</h1>
-            <p className="profile-loading-tagline">Your day. Your priorities. Your flow.</p>
           </div>
 
           <div className="login-heading profile-loading-heading">
@@ -2464,12 +2463,6 @@ function App() {
 
           <div className="profile-loading-progress" aria-hidden="true">
             <div className="profile-loading-progress-bar" />
-          </div>
-
-          <div className="profile-loading-steps" aria-hidden="true">
-            <span className="profile-step-pill is-active">Session</span>
-            <span className="profile-step-pill is-pulsing">Profile</span>
-            <span className="profile-step-pill">Workspace</span>
           </div>
         </section>
       </main>
