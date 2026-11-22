@@ -2433,15 +2433,43 @@ function App() {
 
   if (profileLoading) {
     return (
-      <main className="login-page">
-        <section className="login-card">
-          <div className="login-brand">
-            <div className="login-logo">D</div>
+      <main className="login-page profile-loading-page">
+        <section
+          className="login-card profile-loading-card"
+          aria-live="polite"
+          aria-busy="true"
+        >
+          <div className="profile-loading-glow" aria-hidden="true" />
+
+          <div className="login-brand profile-loading-brand">
+            <div className="profile-orbit-wrap">
+              <span className="profile-orbit-ring" aria-hidden="true" />
+              <div className="login-logo profile-loading-logo">D</div>
+            </div>
             <h1>Daily Flow</h1>
+            <p className="profile-loading-tagline">Your day. Your priorities. Your flow.</p>
           </div>
-          <div className="login-heading">
-            <h2>Loading your profile</h2>
+
+          <div className="login-heading profile-loading-heading">
+            <div className="profile-loading-title-row">
+              <h2>Loading your profile</h2>
+              <span className="profile-loading-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+            </div>
             <p>Please wait while we prepare your workspace.</p>
+          </div>
+
+          <div className="profile-loading-progress" aria-hidden="true">
+            <div className="profile-loading-progress-bar" />
+          </div>
+
+          <div className="profile-loading-steps" aria-hidden="true">
+            <span className="profile-step-pill is-active">Session</span>
+            <span className="profile-step-pill is-pulsing">Profile</span>
+            <span className="profile-step-pill">Workspace</span>
           </div>
         </section>
       </main>
@@ -3134,8 +3162,47 @@ function App() {
 
                 <div className="task-list">
                   {loadingTasks ? (
-                    <div className="empty-state">
-                      <p>Loading your tasks...</p>
+                    <div
+                      className="tasks-loading-card"
+                      role="status"
+                      aria-live="polite"
+                      aria-busy="true"
+                    >
+                      <div className="tasks-loading-header">
+                        <div className="tasks-loading-orbit-wrap">
+                          <span className="tasks-loading-orbit-ring" aria-hidden="true" />
+                          <span className="tasks-loading-badge" aria-hidden="true">D</span>
+                        </div>
+
+                        <div>
+                          <div className="tasks-loading-title-row">
+                            <h3>Syncing today's tasks</h3>
+                            <span className="profile-loading-dots" aria-hidden="true">
+                              <span />
+                              <span />
+                              <span />
+                            </span>
+                          </div>
+                          <p>Fetching your schedule, priorities, and completion status.</p>
+                        </div>
+                      </div>
+
+                      <div className="profile-loading-progress" aria-hidden="true">
+                        <div className="profile-loading-progress-bar" />
+                      </div>
+
+                      <div className="tasks-skeleton-list" aria-hidden="true">
+                        {[0, 1, 2].map((index) => (
+                          <div key={index} className="tasks-skeleton-row">
+                            <span className="tasks-skeleton-check" />
+                            <div className="tasks-skeleton-lines">
+                              <span className="tasks-skeleton-line tasks-skeleton-title" />
+                              <span className="tasks-skeleton-line tasks-skeleton-desc" />
+                            </div>
+                            <span className="tasks-skeleton-pill" />
+                          </div>
+                        ))}
+                      </div>
                     </div>
 
                   ) : dashboardError ? (
