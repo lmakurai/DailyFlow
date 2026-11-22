@@ -314,6 +314,7 @@ function getInstallInstructions() {
 function Sidebar({
   activeView,
   onViewChange,
+  onLogout,
   isOpen,
   onClose,
   scheduledCount,
@@ -329,6 +330,7 @@ function Sidebar({
   const [vaultOpen, setVaultOpen] = useState(
     ['scheduled', 'paused', 'archived'].includes(activeView)
   )
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
 
   const isVaultView = ['scheduled', 'paused', 'archived'].includes(activeView)
 
@@ -338,7 +340,14 @@ function Sidebar({
     }
   }, [isVaultView])
 
+  useEffect(() => {
+    if (!isOpen) {
+      setProfileMenuOpen(false)
+    }
+  }, [isOpen])
+
   function navigateTo(view) {
+    setProfileMenuOpen(false)
     onViewChange(view)
     onClose()
   }
@@ -541,7 +550,7 @@ function Sidebar({
       )}
 
       <div className="sidebar-bottom">
-        <div className="profile-card">
+        <div className="profile-card" style={{ position: 'relative' }}>
           <div className="profile-avatar">LM</div>
 
           <div className="profile-details">
@@ -549,7 +558,64 @@ function Sidebar({
             <span>Personal account</span>
           </div>
 
-          <span className="profile-menu">•••</span>
+          <button
+            type="button"
+            className="profile-menu"
+            aria-label="Workspace options"
+            aria-expanded={profileMenuOpen}
+            onClick={() => setProfileMenuOpen((open) => !open)}
+            style={{
+              background: profileMenuOpen ? 'rgba(255, 255, 255, 0.08)' : 'transparent',
+              border: 'none',
+              color: 'inherit',
+              cursor: 'pointer',
+              padding: '4px 8px',
+              borderRadius: '6px',
+            }}
+          >
+            •••
+          </button>
+
+          {profileMenuOpen && (
+            <div
+              role="menu"
+              style={{
+                position: 'absolute',
+                bottom: 'calc(100% + 6px)',
+                right: '0',
+                background: 'var(--color-surface, #161d2b)',
+                border: '1px solid var(--color-border, rgba(255, 255, 255, 0.14))',
+                borderRadius: '8px',
+                padding: '4px',
+                zIndex: 30,
+                minWidth: '116px',
+                boxShadow: '0 8px 20px rgba(0, 0, 0, 0.35)',
+              }}
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setProfileMenuOpen(false)
+                  onLogout()
+                }}
+                style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#f87171',
+                  padding: '7px 10px',
+                  borderRadius: '6px',
+                  fontSize: '12.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Log out
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </aside>
@@ -1130,6 +1196,14 @@ function App() {
   const [theme, setTheme] = useState(
     () => localStorage.getItem('dayflow_theme') || 'light'
   )
+
+  // SETTINGS EXPANDABLE SECTIONS & NOTIFICATION PREFERENCES
+  const [displaySectionOpen, setDisplaySectionOpen] = useState(false)
+  const [notificationsSectionOpen, setNotificationsSectionOpen] = useState(false)
+  const [emailRemindersEnabled, setEmailRemindersEnabled] = useState(false)
+  const [notificationEmail, setNotificationEmail] = useState('')
+  const [pushRemindersEnabled, setPushRemindersEnabled] = useState(false)
+  const [notificationSavedNote, setNotificationSavedNote] = useState('')
 
   const [tasks, setTasks] = useState([])
   const [taskDefinitions, setTaskDefinitions] = useState([])
@@ -2483,6 +2557,7 @@ function App() {
 
         <Sidebar
           activeView={activeView}
+          onLogout={handleLogout}
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           onViewChange={(view) => {
@@ -2566,14 +2641,6 @@ function App() {
               </span>
 
               <div className="topbar-avatar">LM</div>
-
-              <button
-                type="button"
-                className="cancel-button"
-                onClick={handleLogout}
-              >
-                Log out
-              </button>
             </div>
           </header>
 
@@ -3631,55 +3698,7 @@ function App() {
                 </div>
               </div>
 
-              {/* APPEARANCE / DARK MODE SETTINGS CARD */}
-
-              <div
-                style={{
-                  background: 'var(--color-surface)',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: '12px',
-                  padding: '24px',
-                  marginTop: '15px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '15px',
-                }}
-              >
-                <div>
-                  <h3
-                    style={{
-                      fontSize: '16px',
-                      fontWeight: '600',
-                      marginBottom: '8px',
-                      color: 'var(--color-text)',
-                    }}
-                  >
-                    Appearance Mode
-                  </h3>
-
-                  <p
-                    style={{
-                      color: 'var(--color-muted)',
-                      fontSize: '14px',
-                      margin: 0,
-                    }}
-                  >
-                    Switch between light and dark themes for your workspace.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className="add-task-button"
-                  onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-                >
-                  {theme === 'light' ? '🌙 Switch to Dark' : '☀️ Switch to Light'}
-                </button>
-              </div>
-
-              {/* TELEGRAM NOTIFICATIONS CARD */}
+              {/* DISPLAY / APP THEME CARD */}
 
               <div
                 style={{
@@ -3690,93 +3709,375 @@ function App() {
                   marginTop: '15px',
                 }}
               >
-                <h3
-                  style={{
-                    fontSize: '16px',
-                    fontWeight: '600',
-                    marginBottom: '8px',
-                    color: 'var(--color-text)',
-                  }}
-                >
-                  Telegram Notifications
-                </h3>
-
-                <p
-                  style={{
-                    color: 'var(--color-muted)',
-                    fontSize: '14px',
-                    marginBottom: '20px',
-                  }}
-                >
-                  Connect your Telegram account to receive instant task reminders and updates directly on your phone.
-                </p>
-
                 <div
                   style={{
                     display: 'flex',
-                    gap: '12px',
-                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
                     alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '15px',
                   }}
                 >
-                  <button
-                    type="button"
-                    className="add-task-button"
-                    onClick={handleGenerateTelegramLink}
-                    disabled={isGeneratingTelegramLink}
-                  >
-                    {isGeneratingTelegramLink
-                      ? 'Generating Link...'
-                      : 'Link Telegram Account'}
-                  </button>
+                  <div>
+                    <h3
+                      style={{
+                        fontSize: '16px',
+                        fontWeight: '600',
+                        marginBottom: '6px',
+                        color: 'var(--color-text)',
+                      }}
+                    >
+                      Display / App Theme
+                    </h3>
+
+                    <p
+                      style={{
+                        color: 'var(--color-muted)',
+                        fontSize: '14px',
+                        margin: 0,
+                      }}
+                    >
+                      Configure how Daily Flow looks across your workspace.
+                    </p>
+                  </div>
 
                   <button
                     type="button"
                     className="cancel-button"
-                    onClick={handleTestTelegram}
-                    disabled={isSendingTestTelegram}
+                    aria-expanded={displaySectionOpen}
+                    onClick={() => setDisplaySectionOpen((open) => !open)}
                   >
-                    {isSendingTestTelegram
-                      ? 'Sending Test...'
-                      : 'Send Test Notification'}
+                    {displaySectionOpen ? 'Hide Theme Options' : 'Display / App Theme'}
                   </button>
                 </div>
 
-                {telegramLinkUrl && (
+                {displaySectionOpen && (
                   <div
                     style={{
-                      marginTop: '20px',
-                      padding: '16px',
-                      background: 'var(--color-background)',
-                      borderRadius: '8px',
-                      border: '1px solid var(--color-border)',
+                      marginTop: '18px',
+                      paddingTop: '18px',
+                      borderTop: '1px solid var(--color-border)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '15px',
                     }}
                   >
-                    <p
+                    <div>
+                      <h4
+                        style={{
+                          fontSize: '14px',
+                          fontWeight: '600',
+                          marginBottom: '4px',
+                          color: 'var(--color-text)',
+                        }}
+                      >
+                        Appearance Mode
+                      </h4>
+
+                      <p
+                        style={{
+                          color: 'var(--color-muted)',
+                          fontSize: '13px',
+                          margin: 0,
+                        }}
+                      >
+                        Switch between light and dark themes for your workspace.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="add-task-button"
+                      onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+                    >
+                      {theme === 'light' ? '🌙 Switch to Dark' : '☀️ Switch to Light'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* NOTIFICATIONS PREFERENCES (EMAIL, PUSH & TELEGRAM) */}
+
+              <div
+                style={{
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: '12px',
+                  padding: '24px',
+                  marginTop: '15px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '15px',
+                  }}
+                >
+                  <div>
+                    <h3
                       style={{
-                        fontSize: '13px',
-                        fontWeight: '500',
-                        marginBottom: '8px',
+                        fontSize: '16px',
+                        fontWeight: '600',
+                        marginBottom: '6px',
                         color: 'var(--color-text)',
                       }}
                     >
-                      Click the link below to open your bot in Telegram and complete linking:
-                    </p>
+                      Notifications
+                    </h3>
 
-                    <a
-                      href={telegramLinkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <p
                       style={{
-                        color: 'var(--color-primary)',
-                        wordBreak: 'break-all',
+                        color: 'var(--color-muted)',
                         fontSize: '14px',
-                        fontWeight: '600',
-                        textDecoration: 'underline',
+                        margin: 0,
                       }}
                     >
-                      {telegramLinkUrl}
-                    </a>
+                      Choose how you receive reminders via Email, Push, and Telegram.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="add-task-button"
+                    aria-expanded={notificationsSectionOpen}
+                    onClick={() => {
+                      setNotificationSavedNote('')
+                      setNotificationsSectionOpen((open) => !open)
+                    }}
+                  >
+                    {notificationsSectionOpen ? 'Close Preferences' : 'Enable Notifications'}
+                  </button>
+                </div>
+
+                {notificationsSectionOpen && (
+                  <div
+                    style={{
+                      marginTop: '20px',
+                      paddingTop: '20px',
+                      borderTop: '1px solid var(--color-border)',
+                      display: 'grid',
+                      gap: '20px',
+                    }}
+                  >
+                    {/* EMAIL CHANNEL */}
+                    <div
+                      style={{
+                        padding: '16px',
+                        borderRadius: '10px',
+                        background: 'var(--color-background)',
+                        border: '1px solid var(--color-border)',
+                        display: 'grid',
+                        gap: '12px',
+                      }}
+                    >
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          fontWeight: '600',
+                          fontSize: '14px',
+                          color: 'var(--color-text)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={emailRemindersEnabled}
+                          onChange={(e) => setEmailRemindersEnabled(e.target.checked)}
+                        />
+                        Email Notifications
+                      </label>
+
+                      <p style={{ color: 'var(--color-muted)', fontSize: '13px', margin: 0 }}>
+                        Receive task reminders and summaries in your inbox.
+                      </p>
+
+                      {emailRemindersEnabled && (
+                        <input
+                          type="email"
+                          value={notificationEmail}
+                          onChange={(e) => setNotificationEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          style={{
+                            maxWidth: '340px',
+                            padding: '9px 12px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--color-border)',
+                            background: 'var(--color-surface)',
+                            color: 'var(--color-text)',
+                            fontSize: '13px',
+                          }}
+                        />
+                      )}
+                    </div>
+
+                    {/* PUSH CHANNEL */}
+                    <div
+                      style={{
+                        padding: '16px',
+                        borderRadius: '10px',
+                        background: 'var(--color-background)',
+                        border: '1px solid var(--color-border)',
+                        display: 'grid',
+                        gap: '8px',
+                      }}
+                    >
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          fontWeight: '600',
+                          fontSize: '14px',
+                          color: 'var(--color-text)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={pushRemindersEnabled}
+                          onChange={(e) => setPushRemindersEnabled(e.target.checked)}
+                        />
+                        Push Notifications
+                      </label>
+
+                      <p style={{ color: 'var(--color-muted)', fontSize: '13px', margin: 0 }}>
+                        Get instant browser or device alerts when reminder times arrive.
+                      </p>
+                    </div>
+
+                    {/* TELEGRAM CHANNEL */}
+                    <div
+                      style={{
+                        padding: '16px',
+                        borderRadius: '10px',
+                        background: 'var(--color-background)',
+                        border: '1px solid var(--color-border)',
+                      }}
+                    >
+                      <h4
+                        style={{
+                          fontSize: '14px',
+                          fontWeight: '600',
+                          marginBottom: '6px',
+                          color: 'var(--color-text)',
+                        }}
+                      >
+                        Telegram Notifications
+                      </h4>
+
+                      <p
+                        style={{
+                          color: 'var(--color-muted)',
+                          fontSize: '13px',
+                          marginBottom: '14px',
+                        }}
+                      >
+                        Connect your Telegram account to receive instant task reminders and updates directly on your phone.
+                      </p>
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: '12px',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="add-task-button"
+                          onClick={handleGenerateTelegramLink}
+                          disabled={isGeneratingTelegramLink}
+                        >
+                          {isGeneratingTelegramLink
+                            ? 'Generating Link...'
+                            : 'Link Telegram Account'}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="cancel-button"
+                          onClick={handleTestTelegram}
+                          disabled={isSendingTestTelegram}
+                        >
+                          {isSendingTestTelegram
+                            ? 'Sending Test...'
+                            : 'Send Test Notification'}
+                        </button>
+                      </div>
+
+                      {telegramLinkUrl && (
+                        <div
+                          style={{
+                            marginTop: '16px',
+                            padding: '14px',
+                            background: 'var(--color-surface)',
+                            borderRadius: '8px',
+                            border: '1px solid var(--color-border)',
+                          }}
+                        >
+                          <p
+                            style={{
+                              fontSize: '13px',
+                              fontWeight: '500',
+                              marginBottom: '6px',
+                              color: 'var(--color-text)',
+                            }}
+                          >
+                            Click the link below to open your bot in Telegram and complete linking:
+                          </p>
+
+                          <a
+                            href={telegramLinkUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              color: 'var(--color-primary)',
+                              wordBreak: 'break-all',
+                              fontSize: '13px',
+                              fontWeight: '600',
+                              textDecoration: 'underline',
+                            }}
+                          >
+                            {telegramLinkUrl}
+                          </a>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* SAVE NOTIFICATION PREFERENCES */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '12px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="add-task-button"
+                        onClick={() => {
+                          setNotificationSavedNote('Notification channel preferences updated.')
+                          setToastMessage('Notification preferences updated.')
+                        }}
+                      >
+                        Save Preferences
+                      </button>
+
+                      {notificationSavedNote && (
+                        <span style={{ fontSize: '13px', color: 'var(--color-muted)' }}>
+                          {notificationSavedNote}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
