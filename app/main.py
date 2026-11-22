@@ -321,8 +321,6 @@ def get_current_user(
 
             "email": response.user.email,
 
-            "username": username,
-
             "client": client
 
         }
