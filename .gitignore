@@ -29,6 +29,21 @@ frontend/dist-ssr/
 *.log
 npm-debug.log*
 
+# Python tooling
+.mypy_cache/
+.ruff_cache/
+
+# Environment and local configuration
+.envrc
+
+# Build and distribution
+build/
+dist/
+*.egg-info/
+
+# Temporary files
+*.tmp
+*.bak
 # Local and editor files
 *.local
 .idea/
